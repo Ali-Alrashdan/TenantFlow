@@ -1,0 +1,39 @@
+{
+  "name": "tenantflow",
+  "version": "1.0.0",
+  "description": "Multi-tenant workspace collaboration platform",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "turbo run dev --parallel",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "type-check": "turbo run type-check",
+    "seed": "turbo run seed",
+    "clean": "turbo run clean && rm -rf node_modules",
+    "db:migrate": "turbo run db:migrate",
+    "db:push": "turbo run db:push",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f",
+    "docker:build": "docker compose build",
+    "docker:start": "sh scripts/setup.sh",
+    "docker:seed": "docker compose exec api npx ts-node prisma/seed.ts",
+    "docker:migrate": "docker compose exec api npx prisma migrate deploy",
+    "docker:reset": "docker compose down -v && sh scripts/setup.sh",
+    "docker:shell:api": "docker compose exec api sh",
+    "docker:shell:web": "docker compose exec web sh"
+  },
+  "devDependencies": {
+    "turbo": "^1.10.16",
+    "typescript": "^5.3.3"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=9.0.0"
+  }
+}

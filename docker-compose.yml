@@ -1,0 +1,98 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: tenantflow-postgres
+    environment:
+      POSTGRES_USER: tenantflow
+      POSTGRES_PASSWORD: tenantflow_password
+      POSTGRES_DB: tenantflow_db
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tenantflow -d tenantflow_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - tenantflow-network
+
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: tenantflow-redis
+    ports:
+      - "6380:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - tenantflow-network
+
+  # Backend API (NestJS)
+  api:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+    container_name: tenantflow-api
+    environment:
+      NODE_ENV: development
+      PORT: 3001
+      DATABASE_URL: postgresql://tenantflow:tenantflow_password@postgres:5432/tenantflow_db
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: dev-jwt-secret-change-in-production
+      JWT_EXPIRATION: 3600
+      REFRESH_TOKEN_SECRET: dev-refresh-secret-change-in-production
+      REFRESH_TOKEN_EXPIRATION: 604800
+    ports:
+      - "3001:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./apps/api/src:/app/src
+      - ./apps/api/prisma:/app/prisma
+      - ./packages/shared:/app/node_modules/@shared
+    networks:
+      - tenantflow-network
+    restart: unless-stopped
+
+  # Frontend Web (Next.js)
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+    container_name: tenantflow-web
+    environment:
+      NODE_ENV: development
+      NEXT_PUBLIC_API_URL: http://localhost:3001
+      WATCHPACK_POLLING: "true"
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+    volumes:
+      - ./apps/web/src:/app/src
+      - ./apps/web/public:/app/public
+      - ./packages/shared:/app/node_modules/@shared
+    networks:
+      - tenantflow-network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  tenantflow-network:
+    driver: bridge
